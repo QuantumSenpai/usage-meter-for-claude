@@ -532,14 +532,14 @@
 		if (isCcDebugActive()) {
 			logDebug('message_limit_received', extractStatusAndNumbers(messageLimit));
 		}
-		lastSseMessageLimit = messageLimit;
 		const orgId = resolveOrgId();
+		const capturedAt = Date.now();
+		lastSseMessageLimit = { ...messageLimit, capturedAt };
 		if (orgId) {
 			savePersistedLimit(orgId, messageLimit);
 		}
 
 		// Re-normalize using SSE data
-		const capturedAt = Date.now();
 		const normalized = normalizeUsagePayload(lastRawUsagePayload, lastSseMessageLimit, null, { capturedAt });
 		if (normalized.limitMismatch) {
 			logDebug('limit_percent_mismatch', {

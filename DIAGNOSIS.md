@@ -1,4 +1,21 @@
-# DIAGNOSIS: Usage Meter for Claude (claude-counter)
+# Usage Meter for Claude troubleshooting
+
+## Extension 0.7.1
+
+On December 29, 2026, a Free account in Brave received `StreamTimeline` as `text/event-stream` as well as `application/connect+proto`. Version 0.7.0 tried to parse the text as JSON and also interpreted `data:` as a five-byte Connect header. Both readers missed Base64 events. This left previously saved percentages on screen until their deadlines passed.
+
+Version 0.7.1 selects one reader for each response. On the Claude timeline route, it decodes Base64 [SSE data lines](https://html.spec.whatwg.org/multipage/server-sent-events.html) and checks the five-byte Connect envelope before passing the payload to the existing protobuf limit parser. A live reconnect produced a 28-byte decoded frame with flag 0 and a 23-byte payload. The regression test wraps the saved usage payload in the same envelope. Ordinary JSON events retain their original handling.
+
+Both [content scripts](https://developer.chrome.com/docs/extensions/develop/concepts/content-scripts) start at `document_start`. The MAIN bridge observes fetch responses. The ISOLATED scripts normalize usage, save the latest stream limits per organization and render the panel.
+
+- **Missing panel** — Check the extension folder and site access, reload the extension and refresh the Claude tab. Inspect the composer selectors in `src/content/constants.js`.
+- **Both rows say Window reset** — The stored deadlines passed. A page refresh alone cannot supply new limits when `/usage` is empty. Check the next reply with the [diagnostic steps](README.md).
+- **Only one row updates** — Compare the available windows. A numeric API value takes precedence for that row, including 0%. A missing percentage falls back to the corresponding stream window.
+- **Stream troubleshooting** — Check [Connect framing](https://connectrpc.com/docs/protocol/) before [protobuf fields](https://protobuf.dev/programming-guides/encoding/). The reader skips compressed frames, end frames and payloads larger than 4096 bytes. SSE replies use a separate reader.
+
+## Historical investigation
+
+The following notes describe an earlier version. The manifest, startup sequence and transport assumptions below are historical. Follow the current README for safe diagnostics.
 
 ## 1. Architecture Map
 

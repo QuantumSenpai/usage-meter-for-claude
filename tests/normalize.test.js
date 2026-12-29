@@ -104,6 +104,15 @@ test('SSE Fallback: fills empty plan windows when message_limit stream event pro
 	assert.ok(res.session.resetsAt);
 });
 
+test('A partial usage response fills only missing percentages from the stream', () => {
+	const stream = loadFixture('sse_message_limit.synthetic.json');
+	const usage = { five_hour: { utilization: 0 }, seven_day: { resets_at: 1729789200 } };
+	const result = normalizeUsagePayload(usage, stream);
+	assert.strictEqual(result.session.pct, 0);
+	assert.strictEqual(result.weekly.pct, 12);
+	assert.strictEqual(normalizeUsagePayload({ seven_day: { utilization: 60 } }, stream).session.pct, 35);
+});
+
 // 6. Error Contexts (HTTP 429, 401, network)
 test('Error Handling: HTTP 429 produces state="error" with rate limited message', () => {
 	const res = normalizeUsagePayload(null, null, { status: 429 });

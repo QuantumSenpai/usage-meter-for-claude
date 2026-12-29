@@ -1,4 +1,16 @@
-# Testing Checklist: Usage Meter for Claude (v0.7.0)
+# Testing Checklist: Usage Meter for Claude (v0.7.1)
+
+## Chromium regression checks for 0.7.1
+
+1. Run `node --test tests/*.test.js`. The tests include a Base64 Connect frame inside an SSE event, invalid lengths and flags, a partial API response, zero utilization and a stream update during account resolution.
+2. Reload the unpacked extension and refresh Claude. Check the panel above the prompt on both a new and an existing chat.
+3. With diagnostics off, test a fresh chat and an existing conversation. Send a short message in each. Verify the reply completes, the supplied windows show percentages and the reset deadlines are in the future.
+4. Reload the page. Check that the same account retains the readings and the countdown advances. Expired windows should display a reset notice.
+5. If a row stays blank, note whether StreamTimeline returned `text/event-stream` or `application/connect+proto` and follow the README troubleshooting steps. Keep diagnostic logs and raw frames private.
+
+## Historical release checks
+
+The sections below record earlier releases. Use the current README for reporting instructions.
 
 ## Brave & Chrome Checklist (v0.7.0 Production Connect Timeline Limits)
 

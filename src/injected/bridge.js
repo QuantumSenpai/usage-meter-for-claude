@@ -292,6 +292,8 @@
 	const MAX_PROTO_TOKEN_LOGS = 80;
 	const MAX_PROTO_DONE_LOGS = 40;
 	const MAX_PROTO_FRAME_TEXT_LOGS = 5;
+	const MAX_LIMIT_BYTES = 4096;
+	const MAX_LIMIT_BASE64 = 4 * Math.ceil((MAX_LIMIT_BYTES + 5) / 3);
 	const MAX_PROTO_SCAN_BYTES = 262144; // 256 KB
 	const MAX_PROTO_SCAN_TIME_MS = 15000; // 15s
 	const STREAM_TIMELINE_MAX_BYTES = 1048576; // 1 MiB
@@ -966,10 +968,15 @@
 			if (windowKeys.length > 0) {
 				post('cc:message_limit', { windows });
 				postDiag('proto_limit_parsed', { windows: windowKeys });
+				return true;
 			}
 		} catch {
 			// ignore any error
 		}
+	}
+
+	function connectPayloadLength(frame) {
+		return new DataView(frame.buffer, frame.byteOffset, 5).getUint32(1);
 	}
 
 	function extractConnectLimits(response) {
@@ -1007,11 +1014,11 @@
 
 								if (headerBytes === 5) {
 									flags = headerBuf[0];
-									frameLen = (headerBuf[1] * 16777216) + (headerBuf[2] << 16) + (headerBuf[3] << 8) + headerBuf[4];
+									frameLen = connectPayloadLength(headerBuf);
 									const isCompressed = (flags & 0x01) !== 0;
 									const isEndStream = (flags & 0x02) !== 0;
 
-									if (!isCompressed && !isEndStream && frameLen >= 0 && frameLen <= 4096) {
+									if (!isCompressed && !isEndStream && frameLen >= 0 && frameLen <= MAX_LIMIT_BYTES) {
 										if (frameLen > 0) {
 											state = 'PAYLOAD';
 											payloadBuf = new Uint8Array(frameLen);
@@ -1195,6 +1202,7 @@
 			try {
 				let matchedBy = null;
 				const isSse = isSseResponse(response);
+				const isTimeline = host === 'claude.ai' && /(?:^|[./])ConversationService\/StreamTimeline\/?$/.test(pathname);
 				const isCompletionUrl = isCompletionRequestUrl(url);
 
 				if (isCompletionUrl) {
@@ -1215,7 +1223,9 @@
 							matchedBy
 						});
 					}
-					handleEventStream(response);
+					handleEventStream(response, isTimeline);
+				} else if (isTimeline && response.ok) {
+					extractConnectLimits(response);
 				} else if (url && response.ok) {
 					// Check conversation payload
 					if (method === 'GET' && url.includes('/chat_conversations/')) {
@@ -1231,15 +1241,6 @@
 							handleUsageResponse(orgId, response);
 						}
 					}
-				}
-			} catch {
-				// Never fail the page request
-			}
-
-			// Production Connect-frame limit extractor
-			try {
-				if (host === 'claude.ai' && (pathname.endsWith('/ConversationService/StreamTimeline') || pathname.endsWith('ConversationService/StreamTimeline'))) {
-					extractConnectLimits(response);
 				}
 			} catch {
 				// Never fail the page request
@@ -1440,7 +1441,7 @@
 		}
 	}
 
-	async function handleEventStream(response) {
+	async function handleEventStream(response, isTimeline = false) {
 		let completedPosted = false;
 		const seenEventTypes = new Set();
 		let messageLimitSeen = false;
@@ -1471,6 +1472,16 @@
 					const raw = line.slice(5).trim();
 					if (!raw || raw === '[DONE]') continue;
 					try {
+						// StreamTimeline can send one Base64 Connect frame per SSE data line.
+						if (isTimeline && raw[0] !== '{') {
+							if (raw.length > MAX_LIMIT_BASE64) continue;
+							const binary = atob(raw);
+							if (binary.length <= 5 || binary.length > MAX_LIMIT_BYTES + 5) continue;
+							const bytes = Uint8Array.from(binary, c => c.charCodeAt(0));
+							if (bytes[0] !== 0 || connectPayloadLength(bytes) !== bytes.length - 5) continue;
+							if (parseAndEmitProtoLimit(bytes.subarray(5))) messageLimitSeen = true;
+							continue;
+						}
 						const json = JSON.parse(raw);
 						if (typeof json?.type === 'string' && json.type) {
 							seenEventTypes.add(json.type);

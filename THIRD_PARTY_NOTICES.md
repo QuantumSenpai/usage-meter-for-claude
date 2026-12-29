@@ -35,6 +35,7 @@ SOFTWARE.
 
 - Used for: the bundled `o200k_base` tokenizer implementation used for approximate token counting.
 - Vendored file: `src/vendor/o200k_base.js`
+- Source: [gpt-tokenizer 3.4.0](https://www.npmjs.com/package/gpt-tokenizer/v/3.4.0), `dist/o200k_base.js` (also pinned by the standalone userscript).
 
 ```
 MIT License

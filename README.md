@@ -4,9 +4,9 @@
 
 **See your Claude session and weekly limits at a glance, right above the chat box.**
 
-![Version](https://img.shields.io/badge/version-0.7.0-blue)
+![Version](https://img.shields.io/badge/version-0.7.1-blue)
 ![Manifest](https://img.shields.io/badge/manifest-v3-green)
-![Verified](https://img.shields.io/badge/verified-Chrome%20%7C%20Brave-orange)
+![Target](https://img.shields.io/badge/target-Chromium-orange)
 ![License](https://img.shields.io/badge/license-MIT-lightgrey)
 
 *Unofficial. Not affiliated with or endorsed by Anthropic.*
@@ -23,7 +23,7 @@
 | 🕒 **Reset time** | Countdown on the row, exact local time on hover |
 | 🎨 **Color tiers** | 🟢 under 60% · 🟠 60 to 89% · 🔴 90% and above |
 | 💾 **Remembers the last value** | Saved per account, so the numbers can show again after a refresh until the window resets |
-| 🔄 **Live updates** | Updates after every reply from Claude |
+| 🔄 **Live updates** | Updates when a reply carries limit data |
 | 🧱 **Shadow DOM isolation** | No CSS clashes with claude.ai |
 | 🌗 **Light and dark** | Follows Claude's theme |
 | ⚙️ **Settings drawer** | Gear icon for theme preset, colors and opacity, with Reset Defaults |
@@ -36,16 +36,18 @@
 
 | | |
 |---|---|
-| **Verified** | Free plan, Chrome and Brave (October 2026) |
-| **Not verified** | Paid plans (Pro, Team, Enterprise), Edge, Firefox |
+| **Previously verified (0.7.0)** | Free plan, Chrome and Brave (October 2026) |
+| **Other environments not verified** | Paid plans (Pro, Team, Enterprise), Edge, Firefox |
 
-If you try it on something else and it works or fails, please open an issue.
+If you report an issue, include your browser version and whether the problem happened in a new or existing chat.
 
 ---
 
 ## 🚀 Installation
 
 **Chrome / Brave (Load unpacked)**
+
+Use the extension folder for Free plan support. The standalone userscript is a separate legacy build and lacks the Connect stream reader.
 
 1. Clone or download this repo.
 2. Open `chrome://extensions` or `brave://extensions`.
@@ -61,8 +63,8 @@ If you try it on something else and it works or fails, please open an issue.
 
 ## 🧠 How it works
 
-- **Numbers arrive after you send a message.** claude.ai sends your limit data inside the reply stream. The extension reads a cloned copy of that response, so the page never sees any difference.
-- **Free plan:** the `/usage` endpoint returns empty data, so the first numbers appear after your first message in a session. Until then the panel shows the last saved value for that account, or `—` with "No data yet. Updates after your next message."
+- **Numbers arrive after you send a message.** claude.ai sends your limit data inside the reply stream. The extension reads a cloned response. It supports binary Connect frames, Base64-encoded Connect frames in a text event stream, and legacy JSON events.
+- **Free plan:** the `/usage` endpoint can return empty or partial data, so numbers may only appear after a reply containing limits. Until then the panel shows the last saved value for that account, or `—` with "No data yet. Updates after your next message."
 - **Rollover safe:** once a window resets, the row shows `—` until your next message.
 - **Multi-account safe:** saved values are kept per organization.
 - **Request discipline:** `/usage` calls are deduplicated and limited to one every 30 seconds, with backoff on errors.
@@ -74,7 +76,7 @@ If you try it on something else and it works or fails, please open an issue.
 
 ## 🔒 Privacy
 
-- 100% local. No analytics, no tracking, no external servers.
+- The extension processes usage locally and stores settings and recent limits in claude.ai local storage. Scripts on that origin can also read those values.
 - Requests go only to `claude.ai`, using the session you are already logged into.
 - Debug mode (off by default) keeps a short log in memory on your machine. Nothing leaves your browser unless you copy and share it yourself.
 
@@ -92,10 +94,10 @@ localStorage.setItem('cc_debug','true')
 
 2. Refresh the page.
 3. Send one short message and wait for the reply to finish.
-4. Click the clipboard icon in the panel header, next to the gear. It copies a redacted debug log.
-5. Open an issue and paste the log.
+4. Look for `request_seen`, `proto_limit_parsed`, and `message_limit_received` in the console. Record the RPC method, response type, and which events appeared.
+5. Disable diagnostics with `localStorage.removeItem('cc_debug'); location.reload()`.
 
-> Check the log before you share it. It hides emails, tokens and chat text, but your organization id can still show up inside saved-value key names.
+**Keep the full log private.** Diagnostic entries can include identifiers and raw frame bytes, even when other fields are redacted. Share only the browser and extension versions, method names, status codes, and whether each row updated.
 
 **Panel looks wrong after an update?** Reset only the extension settings:
 

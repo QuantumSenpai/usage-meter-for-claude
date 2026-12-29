@@ -2,6 +2,14 @@
 
 All notable changes to **Usage Meter for Claude** will be documented in this file.
 
+## [0.7.1] - 2026-12-29
+
+- Decode Base64-encoded Connect frames on Claude’s StreamTimeline text stream. Select a single reader per response and retain binary Connect and JSON event support.
+- Fill each missing usage percentage independently from the reply stream. Preserve an API value of zero.
+- Resolve the active organization before applying a new limit and keep the capture time through subsequent empty usage responses.
+- Update the bundled tokenizer and standalone userscript dependency to gpt-tokenizer 3.4.0. The userscript is now 0.5.3-userscript.
+- Refresh the installation, diagnostics, privacy and testing notes.
+
 ## [0.7.0] - 2026-10-18
 
 ### Production Connect Stream Timeline Limits Extractor

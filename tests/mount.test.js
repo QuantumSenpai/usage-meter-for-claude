@@ -758,6 +758,21 @@ async function test(name, fn) {
 		return { main, bridgeListeners };
 	}
 
+	await test('A limit arriving with an org change survives the following empty usage response', async () => {
+		const { main, bridgeListeners } = setupRealMainEnvironment();
+		let rendered;
+		main._internal.getUi().setNormalizedUsage = data => { rendered = data; };
+		const orgId = '00000000-0000-4000-8000-000000000002';
+		global.document.cookie = 'lastActiveOrg=' + orgId;
+		bridgeListeners['cc:message_limit']({ windows: { '5h': { utilization: 0.42 } } });
+		assert.strictEqual(rendered.session.pct, 42);
+		const capturedAt = rendered.capturedAt;
+		assert.ok(capturedAt);
+		bridgeListeners['cc:usage_intercepted']({ orgId, data: {} });
+		assert.strictEqual(rendered.session.pct, 42);
+		assert.strictEqual(rendered.capturedAt, capturedAt);
+	});
+
 	// Test 15: Bug 2 - Chat switch during in-flight fetch triggers a separate fetch for chat B
 	await test('Bug 2: Chat A in flight -> switch to B -> a separate fetch for B is issued', async () => {
 		const { main } = setupRealMainEnvironment();
@@ -1915,6 +1930,36 @@ async function test(name, fn) {
 		global.window.localStorage = global.localStorage;
 		return { fakeWindow: global.window, postedMessages };
 	}
+
+	await test('StreamTimeline SSE decodes Base64 protobuf once and leaves the page response readable', async () => {
+		global.localStorage = createMockStorage();
+		const { fakeWindow, postedMessages } = setupBridgeTestEnvironment();
+		const bridge = require('../src/injected/bridge.js');
+		const hex = fs.readFileSync(path.join(__dirname, 'fixtures/proto_message_limit.real.hex'), 'utf8').trim();
+		const payload = Buffer.from(hex, 'hex');
+		const frame = (flags, length = payload.length) => {
+			const header = Buffer.alloc(5);
+			header[0] = flags;
+			header.writeUInt32BE(length, 1);
+			return Buffer.concat([header, payload]).toString('base64');
+		};
+		const lines = ['invalid!', frame(1), frame(2), frame(0, payload.length + 1), frame(0)];
+		const body = lines.map(line => `data: ${line}\r\n\r\n`).join('');
+		fakeWindow.fetch = async () => new Response(body, { headers: { 'Content-Type': 'text/event-stream' } });
+		bridge.wrapFetch(fakeWindow);
+		const url = 'https://claude.ai/claudeai-rpc/anthropic.bard.api.v1alpha.ConversationService/StreamTimeline';
+		for (const path of [url.replace('StreamTimeline', 'PerformAction'), url]) {
+			const response = await fakeWindow.fetch(path, { method: 'POST' });
+			assert.strictEqual(await response.text(), body);
+			await new Promise(resolve => setImmediate(resolve));
+			const events = postedMessages.filter(m => m.type === 'cc:message_limit');
+			assert.strictEqual(events.length, path === url ? 1 : 0);
+		}
+		const { windows } = postedMessages.find(m => m.type === 'cc:message_limit').payload;
+		assert.strictEqual(windows['5h'].utilization, 0.49);
+		assert.strictEqual(windows['7d'].utilization, 0.04);
+		assert.ok(postedMessages.some(m => m.type === 'cc:stream_completed' && m.payload.messageLimitSeen));
+	});
 
 	// Test 38: 5(a) - SSE response at an unknown path /api/organizations/<uuid>/foo/bar forwards cc:message_limit
 	await test('5(a): SSE response at unknown path /api/organizations/<uuid>/foo/bar forwards cc:message_limit', async () => {

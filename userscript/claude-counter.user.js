@@ -1,12 +1,12 @@
 // ==UserScript==
 // @name         Usage Meter for Claude
 // @namespace    https://github.com/she-llac/claude-counter
-// @version      0.5.2-userscript
+// @version      0.5.3-userscript
 // @description  Shows ~token count, cache timer, and native session/weekly usage bars on claude.ai in a draggable fixed panel.
 // @match        https://claude.ai/*
 // @run-at       document-start
 // @grant        none
-// @require      https://unpkg.com/gpt-tokenizer@2.9.0/dist/o200k_base.js
+// @require      https://unpkg.com/gpt-tokenizer@3.4.0/dist/o200k_base.js
 // ==/UserScript==
 
 (() => {

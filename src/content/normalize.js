@@ -107,11 +107,11 @@
 			}
 		}
 
-		// SSE fallback: if /usage is empty but SSE message_limit had active window data
-		if (!session && !weekly && sseFallback && typeof sseFallback === 'object') {
-			const sseWindows = sseFallback.windows || sseFallback;
-			session = extractWindow(sseWindows['5h'] || sseWindows.five_hour);
-			weekly = extractWindow(sseWindows['7d'] || sseWindows.seven_day);
+		// Claude can return a percentage for only one window.
+		const stream = sseFallback?.windows || sseFallback;
+		if (stream) {
+			if (session?.pct == null) session = extractWindow(stream['5h'] || stream.five_hour) || session;
+			if (weekly?.pct == null) weekly = extractWindow(stream['7d'] || stream.seven_day) || weekly;
 		}
 
 		// Cross-check Session against resolved.limit.percent (Step 2)
